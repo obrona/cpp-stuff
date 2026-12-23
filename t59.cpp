@@ -13,21 +13,9 @@ struct Barrier {
 
 
     void arrive_and_wait() {
-        start:
-            front_gate.wait(true);
+        front_gate.wait(true);
 
-        int c = cnt.load();
-        while (1) {
-            if (c == 0) {
-                // there may be a gap between this thread and the last entered thread raising the front gate.
-                // so need to wait while the gate is opened.
-                front_gate.wait(false); 
-                goto start;
-            }
-            else if (cnt.compare_exchange_strong(c, c - 1)) break;
-        }
-
-        if (c == 1) {
+        if (cnt.fetch_sub(1) == 1) {
             front_gate.store(true);
             front_gate.notify_all();
 
@@ -37,7 +25,7 @@ struct Barrier {
             back_gate.wait(true);
         }
 
-        c = cnt.fetch_add(1);
+        int c = cnt.fetch_add(1);
         if (c == num_procs - 1) {
             back_gate.store(true);
 
